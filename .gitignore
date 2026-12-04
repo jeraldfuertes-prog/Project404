@@ -18,3 +18,6 @@
 /.cache/
 .DS_Store
 Thumbs.db
+
+/backend/config.php.*
+/backend/php/*.backup
