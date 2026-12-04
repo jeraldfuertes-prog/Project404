@@ -82,7 +82,7 @@ This roadmap follows the IT 107 **Security1 Student Handout**. **Scope change (N
 - [x] Phase 4.2 — Show three original registration questions and securely verify one answer against the stored hash.
 - [x] Phase 4.3 — Verify expiring, hashed, single-use recovery email OTP together with the security answer; account lockout and resend limits enforced.
 - [x] Phase 4.4 — Change Password with bound two-proof authorization, seeded password strength, history of current and last three passwords, confirmation email, and old-session/OTP revocation. **COMPLETED — 5/5 owner-reported local checks passed on November 24, 2026, and GitHub automated tests passed** (including password-history and replay/lockout checks). Local delivery of the password-change notification and a separate three-previous-password browser cycle remain optional follow-up checks.
-- [x] Phase 4.5 — **15-minute inactivity timeout**, warning after **14 minutes idle** with a 60-second countdown, CSRF-protected activity renewal and **Stay Signed In**, non-renewing status checks, automatic redirect after server expiry, and password-reset session revocation. **Code implemented; local Chrome verification pending.** See [Phase 4.5 session safety testing](PHASE4_5_SESSION_SAFETY.md).
+- [x] Phase 4.5 — **30-second fixed session for short demo**, with a **15-second warning**, renewal only through an explicit CSRF-protected **Stay Signed In** POST, non-renewing page navigation/status checks, server-enforced expiry and password-reset revocation. **Code implemented; local Chrome verification pending. WARNING: differs from the handout's seeded inactivity-timeout requirement; obtain instructor approval or restore required policy before final submission.** See [Phase 4.5 session safety testing](PHASE4_5_SESSION_SAFETY.md).
 - [ ] Phase 4.6 — Complete local browser and real-email delivery testing.
 
 **Checkpoint 3:** Login + OTP, lockout, owner alerts, Forgot/Change Password, and logging.
@@ -116,14 +116,14 @@ See [Phase 6 Windows test plan](PHASE6_SECURITY_MONITORING.md).
 - [ ] Add and verify a separate admin account directly in local MySQL (NEVER
   through public registration). Owner must do this locally with a verified test inbox.
 - [x] Protect the admin dashboard AND its JSON endpoint; both check database
-  role, active signed-in session, password version and 15-minute inactivity
-  limit, logging permitted ADMIN_VIEWED_DASHBOARD and denied ADMIN_ACCESS_DENIED.
+  role, active signed-in session, password version and fixed 30-second
+  session deadline, logging permitted ADMIN_VIEWED_DASHBOARD and denied ADMIN_ACCESS_DENIED.
 - [x] Read-only dashboard: last-24-hour summary cards, 24 PHT hourly
   failed-login bars, top five source IPs, latest 20 security flags, latest 50
   events with date/event/username/IP filters. HTML escapes all untrusted
   fields and JavaScript renders text safely.
 - [x] Refresh dashboard JSON every 60 seconds; passive feed reads do NOT
-  extend the server's inactivity timeout.
+  extend the server's fixed session deadline (30 seconds for this demo).
 - [x] Keep activity_log append-only from application code; dashboard/feed
   cannot edit or delete events.
 - [x] CLI-only backend/scripts/monitor.php, outside the public web root.
