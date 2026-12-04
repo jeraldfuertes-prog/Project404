@@ -139,20 +139,22 @@ bg_app_start('My Profile', 'profile', $user);
 <div class="app-split">
     <section class="app-panel" aria-labelledby="profile-form-title">
         <div class="app-panel__top"><h2 id="profile-form-title">PERSONAL INFORMATION</h2></div>
-        <form class="app-form" method="post" action="profile.php" novalidate>
+        <form class="app-form" method="post" action="profile.php">
             <?= bg_csrf_field() ?>
             <input type="hidden" name="action" value="profile">
             <div class="app-form__grid">
                 <div class="form-field">
                     <label class="form-label" for="first_name">First Name *</label>
                     <input class="form-control" id="first_name" type="text" name="first_name" required
-                        maxlength="<?= (int) $seed['name_max'] ?>" value="<?= $v('first_name') ?>">
+                        pattern="\p{L}+(?: \p{L}+)*" title="Letters and single spaces only; no numbers or special characters."
+                        minlength="2" maxlength="<?= (int) $seed['name_max'] ?>" value="<?= $v('first_name') ?>">
                     <?= $err('first_name') ?>
                 </div>
                 <div class="form-field">
                     <label class="form-label" for="family_name">Last Name *</label>
                     <input class="form-control" id="family_name" type="text" name="family_name" required
-                        maxlength="<?= (int) $seed['name_max'] ?>" value="<?= $v('family_name') ?>">
+                        pattern="\p{L}+(?: \p{L}+)*" title="Letters and single spaces only; no numbers or special characters."
+                        minlength="2" maxlength="<?= (int) $seed['name_max'] ?>" value="<?= $v('family_name') ?>">
                     <?= $err('family_name') ?>
                 </div>
                 <div class="form-field app-form__wide">
@@ -162,7 +164,7 @@ bg_app_start('My Profile', 'profile', $user);
                     <?= $err('home_address') ?>
                 </div>
             </div>
-            <p class="app-form__help">Capital letters, accents, and printable special characters are permitted.</p>
+            <p class="app-form__help">Names may contain Unicode letters (including accents) and single spaces only. No numbers or special characters.</p>
             <div class="app-form__actions">
                 <button type="submit" class="button button--small">Save Profile Changes</button>
             </div>
