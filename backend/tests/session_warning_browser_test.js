@@ -1,4 +1,4 @@
-/* Node.js VM regression tests: no real browser, session cookie, or network. */
+/* Node VM regression: fixed 30s session / 15s warning, no actual browser. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,19 +9,16 @@ const source = fs.readFileSync(
   path.join(__dirname, '../../frontend/js/session-warning.js'), 'utf8'
 );
 
-function harness(idleSeconds = 90, warningSeconds = 60) {
+function harness(durationSeconds = 30, warningSeconds = 15) {
   let now = 0;
   let posts = 0;
   let tick = null;
-  let serverDeadline = idleSeconds * 1000;
+  let serverDeadline = durationSeconds * 1000;
   let redirect = '';
   const handlers = new Map();
   const elements = new Map();
 
-  const classes = {
-    add() {},
-    remove() {}
-  };
+  const classes = { add() {}, remove() {} };
   const dialog = {
     hidden: true,
     querySelector() { return { focus() {} }; },
@@ -36,10 +33,10 @@ function harness(idleSeconds = 90, warningSeconds = 60) {
   const remaining = { textContent: '' };
   const timer = {
     dataset: {
-      idleSeconds: String(idleSeconds),
+      idleSeconds: String(durationSeconds),
       warningSeconds: String(warningSeconds),
       serverTime: '1000',
-      expiresAt: String(1000 + idleSeconds)
+      expiresAt: String(1000 + durationSeconds)
     }
   };
   elements.set('bg-session-timer', timer);
@@ -68,7 +65,7 @@ function harness(idleSeconds = 90, warningSeconds = 60) {
     if (url === 'session-renew.php') {
       assert.equal(options.method, 'POST');
       posts++;
-      serverDeadline = now + idleSeconds * 1000;
+      serverDeadline = now + durationSeconds * 1000;
     } else {
       assert.equal(url, 'session-status.php');
       assert.equal(options.method, 'GET');
@@ -98,15 +95,13 @@ function harness(idleSeconds = 90, warningSeconds = 60) {
     get posts() { return posts; },
     get remaining() { return remaining.textContent; },
     get redirect() { return redirect; },
+    get error() { return error.textContent; },
     advance(milliseconds) { now += milliseconds; tick(); },
     activity(type = 'pointermove') {
-      for (const handler of handlers.get(type) || []) {
-        handler({ isTrusted: true });
-      }
+      for (const handler of handlers.get(type) || []) handler({ isTrusted: true });
     },
-    stay() {
-      handlers.get('renewal:submit')({ preventDefault() {} });
-    }
+    stay() { handlers.get('renewal:submit')({ preventDefault() {} }); },
+    simulateOtherTabRenew() { serverDeadline = now + durationSeconds * 1000; }
   };
 }
 async function flush() {
@@ -114,62 +109,60 @@ async function flush() {
 }
 
 async function main() {
-  const fifteen = harness(900, 60);
-  assert.equal(fifteen.visible, false, '15-minute session starts without a warning');
-  fifteen.advance(839000);
-  assert.equal(fifteen.visible, false, 'Warning hidden before 14 minutes');
-  fifteen.advance(1000);
-  assert.equal(fifteen.visible, true, 'Warning appears after 14 minutes inactivity');
-  assert.equal(fifteen.remaining, '01:00', '15-minute session has one-minute warning');
-  assert.equal(fifteen.posts, 0, 'Passive countdown never renews session');
-  fifteen.advance(60000);
+  const fixed = harness();
+  assert.equal(fixed.visible, false, 'No immediate warning after OTP login');
+  fixed.advance(14000);
+  fixed.activity('pointermove');
+  fixed.activity('keydown');
+  fixed.activity('wheel');
   await flush();
-  assert.equal(fifteen.redirect, 'login.php?session=expired',
-    '15-minute inactivity expires session and redirects');
-
-  const idle = harness();
-  assert.equal(idle.visible, false, 'Warning hidden when authenticated');
-  idle.advance(29000);
-  assert.equal(idle.visible, false, 'No warning before 30 seconds inactivity');
-  idle.advance(1000);
-  assert.equal(idle.visible, true, 'Warning appears after 30 seconds inactivity');
-  assert.equal(idle.remaining, '01:00', 'One-minute countdown starts at 01:00');
-  assert.equal(idle.posts, 0, 'No automatic server renewal while idle');
-
-  const active = harness();
-  active.advance(20000);
-  active.activity('pointermove');
+  assert.equal(fixed.visible, false, 'Warning hidden with 16 seconds left');
+  assert.equal(fixed.posts, 0, 'Real user activity does NOT renew fixed session');
+  fixed.advance(1000);
+  assert.equal(fixed.visible, true, 'Warning starts after 15 seconds elapsed');
+  assert.equal(fixed.remaining, '00:15', 'Warning displays 15-second countdown');
+  fixed.activity('pointermove');
+  fixed.advance(14000);
+  assert.equal(fixed.remaining, '00:01', 'Countdown reaches final second');
+  assert.equal(fixed.posts, 0, 'Active mouse input does not renew session');
+  fixed.advance(1000);
   await flush();
-  active.advance(20000);
-  active.activity('keydown');
-  await flush();
-  active.advance(11000);
-  assert.equal(active.visible, false, 'Genuine user activity prevents warning');
-  assert.equal(active.posts, 2, 'Active session renewals use throttled POST');
+  assert.equal(fixed.redirect, 'login.php?session=expired',
+    'Fixed session expires at 30 seconds, even if user is active');
 
-  const short = harness(30, 15);
-  assert.equal(short.visible, false, '30-second TOTAL timeout no longer warns immediately');
-  short.advance(16000);
-  assert.equal(short.visible, true, 'Short total timeout warns only after inactivity');
-
-  const responding = harness();
-  responding.advance(30000);
-  assert.equal(responding.visible, true);
-  responding.stay();
+  const renewed = harness();
+  renewed.advance(15000);
+  renewed.stay();
   await flush();
-  assert.equal(responding.posts, 1, 'Stay Signed In performs an authenticated POST');
-  assert.equal(responding.visible, false, 'Confirmed renewal hides warning');
-  responding.advance(31000);
-  assert.equal(responding.visible, true, 'Warning returns near renewed deadline');
+  assert.equal(renewed.posts, 1, 'Stay Signed In submits explicit POST');
+  assert.equal(renewed.visible, false, 'Confirmed renewal closes warning');
+  renewed.advance(14000);
+  assert.equal(renewed.visible, false, 'Renewed session waits 15 seconds before next warning');
+  renewed.advance(1000);
+  assert.equal(renewed.visible, true, 'Renewed session warns again at 15 seconds');
+  assert.equal(renewed.remaining, '00:15', 'Renewed warning countdown starts at 00:15');
+  renewed.advance(15000);
+  await flush();
+  assert.equal(renewed.redirect, 'login.php?session=expired',
+    'Renewed 30-second session expires without second explicit renewal');
+
+  const crossTab = harness();
+  crossTab.advance(15000);
+  crossTab.simulateOtherTabRenew();
+  crossTab.advance(15000);
+  await flush();
+  assert.equal(crossTab.redirect, '', 'Cross-tab renewal is respected by server status check');
+  assert.equal(crossTab.visible, true, 'Renewed other-tab session shows correct new warning');
+  assert.equal(crossTab.posts, 0, 'Cross-tab coordination does not POST');
 
   const expired = harness();
-  expired.advance(90000);
+  expired.advance(30000);
   await flush();
-  assert.equal(expired.posts, 0, 'Idle expiry performs no renewal request');
+  assert.equal(expired.posts, 0, 'Expired session never attempts automatic renewal');
   assert.equal(expired.redirect, 'login.php?session=expired',
     'Expired session redirects to login');
 
-  console.log('[OK] Session countdown, user activity, short demo, explicit renewal and expiry.');
+  console.log('[OK] Fixed 30-second session, 15-second warning, activity isolation, explicit renewal, cross-tab and expiry.');
 }
 main().catch(err => {
   console.error(err);
