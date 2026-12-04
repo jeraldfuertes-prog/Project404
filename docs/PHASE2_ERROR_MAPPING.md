@@ -6,7 +6,8 @@ Rules are enforced by `backend/php/registration.php`. Browser feedback is provid
 
 | Field | Rule | User-facing error |
 | --- | --- | --- |
-| First Name / Last Name | Any printable uppercase/lowercase letters, accents, punctuation, digits, or other special characters; length 2 to `20 + D2` Unicode characters | `{Field} must contain between 2 and {max} characters.` |
+| First Name / Last Name | 2 to `20 + D2` Unicode characters; letters from any writing system (including accented letters) with single spaces between words | `{Field} must contain between 2 and {max} characters.` |
+| First Name / Last Name | No digits, punctuation, special characters, symbols, doubled spaces, or leading/trailing spaces | `{Field} must contain letters and single spaces only (no numbers or special characters).` |
 | First Name / Last Name | No control characters or invalid UTF-8 | `{Field} contains unsupported control characters.` |
 | Home Address | Any printable letters, Unicode characters, numbers, or punctuation; 5–180 characters | Home Address must contain between 5 and 180 characters. |
 | Home Address | No control characters or invalid UTF-8 | Home Address contains unsupported control characters. |
