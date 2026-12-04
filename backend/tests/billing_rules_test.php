@@ -70,7 +70,8 @@ $tomorrow = bg_now()->modify('+1 day')->format('Y-m-d');
 [$paymentErrors] = bg_payment_validate(['amount' => '100', 'paid_on' => $tomorrow]);
 assert_bill(isset($paymentErrors['paid_on']), 'Future payment date rejected');
 
-assert_bill(bg_name_error("O'CONNOR", 'Last Name', 27) === null, 'Profile keeps allowed special characters and capitals');
+assert_bill(bg_name_error('DELA CRUZ', 'Last Name', 27) === null, 'Profile accepts capital letters and single spaces');
+assert_bill(bg_name_error("O'CONNOR", 'Last Name', 27) !== null, 'Profile rejects punctuation in last name');
 assert_bill(bg_home_address_error('Block #2-A, Davao') === null, 'Profile address supports punctuation');
 
 echo PHP_EOL . ($passed + $failed) . " checks; {$failed} failed." . PHP_EOL;
