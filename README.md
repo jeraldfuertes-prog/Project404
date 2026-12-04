@@ -16,6 +16,18 @@ The authenticated BillGuard dashboard now includes a **Cyberpunk collapsible/sli
 
 **Important limitations:** Payment recording does not transfer money; reminders are calculated when pages are opened, not sent as email/push notifications; email/password changes and admin security monitoring remain future work. The instructor must still approve the earlier simplified registration deviations.
 
+## Defense-day setup on another Windows laptop
+
+For a **fresh local demonstration** on a friend's Windows laptop, follow
+[Defense Day Setup](docs/DEFENSE_DAY_SETUP.md). Once dependencies, MySQL,
+and the private configuration are ready, double-click
+[START-BILLGUARD.cmd](START-BILLGUARD.cmd) to run safe preflight checks and
+start the application on http://127.0.0.1:8000/login.php.
+
+**Cloning the repository alone is not sufficient**: configure PHP,
+MySQL, PHPMailer, and a separate local backend/config.php. Do not copy
+production credentials or personal user data between laptops.
+
 ## Purpose
 
 BillGuard lets registered household users manage private electricity, water, and internet bill records. Each user can add bills, record payments, review due dates and monthly totals, while an administrator views security monitoring data rather than users' private bills.
