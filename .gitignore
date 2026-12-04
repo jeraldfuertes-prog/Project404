@@ -1,5 +1,5 @@
 # BillGuard security: never commit secrets, runtime files, or dependencies
-/backend/config.php
+
 /backend/.env
 /backend/.env.*
 !/backend/.env.example
@@ -18,5 +18,4 @@
 .DS_Store
 Thumbs.db
 
-/backend/config.php.*
 /backend/php/*.backup
