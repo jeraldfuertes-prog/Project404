@@ -9,41 +9,47 @@ function bg_auth_password_fingerprint(string $passwordHash): string
     return hash('sha256', $passwordHash);
 }
 
-/** Fixed 15-minute inactivity timeout, shared by server auth and the UI. */
-function bg_idle_timeout_seconds(array $seed): int
+/**
+ * Short fixed-duration demo session: 30 seconds from verified login or
+ * an EXPLICIT Stay Signed In renewal. Not an inactivity/idle timer.
+ * WARNING: differs from the course's inactivity-timeout requirement.
+ */
+function bg_session_duration_seconds(array $seed): int
 {
-    return 15 * 60; // 900 seconds; warn with 60 seconds remaining.
+    return 30;
 }
 
-/**
- * Warn at most one minute before expiry, but never on page load for a
- * temporarily shortened demonstration timeout. Reserve at least 15 seconds
- * of actual inactivity before showing the warning.
- *
- * For a 30-second inactivity demonstration + 60-second warning, set the
- * total server idle timeout to 90 seconds (30 + 60), not 30 seconds.
- */
-function bg_session_warning_lead_for_idle_seconds(int $idle): int
+/** Compatibility alias for older callers; this is no longer an idle timeout. */
+function bg_idle_timeout_seconds(array $seed): int
 {
-    return min(60, max(0, $idle - 15));
+    return bg_session_duration_seconds($seed);
+}
+
+function bg_session_warning_lead_for_idle_seconds(int $duration): int
+{
+    // Warn for the last 15 seconds, never immediately on short sessions.
+    return min(15, max(0, $duration - 15));
 }
 
 function bg_session_warning_lead_seconds(array $seed): int
 {
-    return bg_session_warning_lead_for_idle_seconds(bg_idle_timeout_seconds($seed));
-}
-
-/** Remaining inactivity time. A missing/expired activity marker has no grace. */
-function bg_session_remaining_seconds(int $lastActivity, array $seed, int $now): int
-{
-    if ($lastActivity <= 0 || $lastActivity > $now) return 0;
-    return max(0, $lastActivity + bg_idle_timeout_seconds($seed) - $now);
+    return bg_session_warning_lead_for_idle_seconds(bg_session_duration_seconds($seed));
 }
 
 /**
- * Authentication/access checks must never accept expired sessions.
- * Ordinary protected pages refresh activity. Passive status checks set
- * $renewActivity=false so a background read cannot silently extend login.
+ * The legacy last_activity value is now a fixed session deadline anchor:
+ * verified login or explicit renewal only. Requests do NOT change it.
+ */
+function bg_session_remaining_seconds(int $anchor, array $seed, int $now): int
+{
+    if ($anchor <= 0 || $anchor > $now) return 0;
+    return max(0, $anchor + bg_session_duration_seconds($seed) - $now);
+}
+
+/**
+ * Check server-side login, expiry and password version on every request.
+ * $renewActivity is retained for compatibility but never extends the timer.
+ * Navigation, scrolling, typing, admin reads and status checks are passive.
  */
 function bg_auth_user(PDO $db, array $seed, bool $renewActivity = true): ?array
 {
@@ -56,7 +62,7 @@ function bg_auth_user(PDO $db, array $seed, bool $renewActivity = true): ?array
         // Log the timeout before clearing the authenticated identity. Logging
         // is best-effort here: expired sessions must always be rejected.
         try {
-            bg_log($db, 'SESSION_EXPIRED', null, $id, ['reason' => 'idle_timeout']);
+            bg_log($db, 'SESSION_EXPIRED', null, $id, ['reason' => 'fixed_session_timeout']);
         } catch (Throwable $e) {
             error_log('BillGuard: expired session audit unavailable.');
         }
@@ -83,7 +89,18 @@ function bg_auth_user(PDO $db, array $seed, bool $renewActivity = true): ?array
         return null;
     }
     unset($user['password_hash']);
-    if ($renewActivity) $_SESSION['last_activity'] = time();
+    return $user;
+}
+
+/**
+ * Renew only after a valid, explicit Stay Signed In CSRF-protected POST.
+ * Never renew an already expired, disabled, or password-revoked session.
+ */
+function bg_renew_authenticated_session(PDO $db, array $seed): ?array
+{
+    $user = bg_auth_user($db, $seed, false);
+    if ($user === null) return null;
+    $_SESSION['last_activity'] = time();
     return $user;
 }
 
