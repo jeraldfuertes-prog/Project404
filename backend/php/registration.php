@@ -26,14 +26,17 @@ function bg_date(string $text): ?DateTimeImmutable
 
 function bg_name_error(string $value, string $label, int $max): ?string
 {
-    // Allow uppercase, Unicode/accented letters and printable special characters.
-    // Reject only control characters/invalid text and enforce required length.
+    // Accept Unicode letters with optional single spaces between name parts.
+    // Reject digits, punctuation, symbols, doubled spaces and control characters.
     if (!mb_check_encoding($value, 'UTF-8') || preg_match('/\p{C}/u', $value)) {
         return "{$label} contains unsupported control characters.";
     }
     $length = mb_strlen($value, 'UTF-8');
     if ($length < 2 || $length > $max) {
         return "{$label} must contain between 2 and {$max} characters.";
+    }
+    if (!preg_match('/^\\p{L}+(?: \\p{L}+)*$/uD', $value)) {
+        return "{$label} must contain letters and single spaces only (no numbers or special characters).";
     }
     return null;
 }
@@ -100,7 +103,7 @@ function bg_validate_registration(array $input, array $seed, PDO $db): array
         $clean[$key] = bg_form_input($input, $key);
     }
     $errors = [];
-    foreach (['first_name' => 'First Name', 'family_name' => 'Family Name'] as $key => $label) {
+    foreach (['first_name' => 'First Name', 'family_name' => 'Last Name'] as $key => $label) {
         $message = bg_name_error($clean[$key], $label, (int) $seed['name_max']);
         if ($message !== null) $errors[$key] = $message;
     }
