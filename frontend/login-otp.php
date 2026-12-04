@@ -75,8 +75,11 @@ try {
                 session_regenerate_id(true);
                 $_SESSION['user_id'] = $id;
                 $_SESSION['auth_password_fingerprint'] = bg_auth_password_fingerprint($currentHash);
-                $_SESSION['authenticated_at'] = time();
-                $_SESSION['last_activity'] = time();
+                // Start the fixed 30-second session at successful login OTP.
+                // Only an explicit Stay Signed In action may reset this anchor.
+                $loginAt = time();
+                $_SESSION['authenticated_at'] = $loginAt;
+                $_SESSION['last_activity'] = $loginAt;
                 header('Location: dashboard.php', true, 303);
                 exit;
             }
