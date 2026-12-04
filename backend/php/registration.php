@@ -35,7 +35,7 @@ function bg_name_error(string $value, string $label, int $max): ?string
     if ($length < 2 || $length > $max) {
         return "{$label} must contain between 2 and {$max} characters.";
     }
-    if (!preg_match('/^\\p{L}+(?: \\p{L}+)*$/uD', $value)) {
+    if (!preg_match('/^\p{L}+(?: \p{L}+)*$/uD', $value)) {
         return "{$label} must contain letters and single spaces only (no numbers or special characters).";
     }
     return null;
