@@ -82,6 +82,12 @@ Follow **[Phase 1 Windows Setup & Verification](docs/PHASE1_SETUP.md)** for exac
 - [PHP/MySQL setup check](backend/scripts/check_setup.php) — use `--php-only` and `--db`
 - [SMTP test script](backend/scripts/test_email.php) — requires your locally stored SMTP settings and PHPMailer
 
+**Current session demo override (Dec 2026):** After successful login OTP,
+a fixed **30-second session** runs even while active; a **15-second warning**
+offers **Stay Signed In** (explicit secure renewal) or Log Out. This is not the
+handout's seeded inactivity timeout and needs instructor approval or reversal
+before claiming full compliance. See [Phase 4.5 session testing](docs/PHASE4_5_SESSION_SAFETY.md).
+
 Security reminder: Never publish `backend/config.php`, SMTP App Passwords, or real household records. Keep `frontend/` as the only web-accessible root.
 
 ## Simple registration and protected dashboard
