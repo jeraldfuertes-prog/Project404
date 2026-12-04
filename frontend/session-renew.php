@@ -27,10 +27,9 @@ try {
     $seed = bg_seed($config);
     if ($seed === null) throw new RuntimeException('Seed configuration missing.');
     $db = billguard_db();
-    // Only CSRF-checked POSTs initiated by genuine browser interaction
-    // or the Stay Signed In button renew. Passive checks never renew.
-    // Reject idle-expired and password-reset-revoked sessions first.
-    $user = bg_auth_user($db, $seed, true);
+    // Only an explicit CSRF-checked Stay Signed In POST renews the
+    // fixed-duration session. Reject expired/revoked sessions first.
+    $user = bg_renew_authenticated_session($db, $seed);
     if ($user === null) {
         http_response_code(401);
         echo json_encode(['ok' => false, 'expired' => true]);
