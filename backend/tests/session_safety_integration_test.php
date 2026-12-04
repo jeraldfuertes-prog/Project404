@@ -44,25 +44,31 @@ try {
     $_SESSION = [
         'user_id' => $id,
         'auth_password_fingerprint' => bg_auth_password_fingerprint($hash),
-        'authenticated_at' => time() - 30,
-        'last_activity' => time() - 120,
+        'authenticated_at' => time() - 12,
+        'last_activity' => time() - 12,
     ];
     $first = (int) $_SESSION['last_activity'];
     $passive = bg_auth_user($db, $seed, false);
     verify_session($passive !== null && $passive['id_number'] === $id,
-        'Passive session status confirms valid active account');
+        'Passive status confirms authenticated user during fixed window');
     verify_session((int) $_SESSION['last_activity'] === $first,
-        'GET/status check does NOT renew inactivity deadline');
+        'Passive session check does not reset 30-second deadline');
     verify_session(bg_session_remaining_seconds((int) $_SESSION['last_activity'], $seed, time())
-        <= 780, 'Passive status does not add lost inactivity time');
+        <= 18, 'Passive status never restores lost session time');
 
-    $renewed = bg_auth_user($db, $seed, true);
+    $page = bg_auth_user($db, $seed, true);
+    verify_session($page !== null && $page['id_number'] === $id,
+        'Interactive page still authorizes user without renewal');
+    verify_session((int) $_SESSION['last_activity'] === $first,
+        'Navigation and active requests do not renew the fixed session');
+
+    $renewed = bg_renew_authenticated_session($db, $seed);
     verify_session($renewed !== null && $renewed['id_number'] === $id,
-        'Explicit server-side renewal verifies active authenticated account');
+        'Explicit Stay Signed In renewal checks an authenticated account');
     verify_session((int) $_SESSION['last_activity'] > $first,
-        'Renewal sets new last_activity timestamp');
+        'Explicit renewal resets the fixed session anchor');
     verify_session(bg_session_remaining_seconds((int) $_SESSION['last_activity'], $seed, time())
-        >= 899, 'Renewal restores almost full 15-minute inactivity period');
+        >= 29, 'Explicit renewal restores a new 30-second session');
 
     // Testing protected-page access after a simulated password reset:
     $newHash = password_hash('CI-Only-NewPassword!9', PASSWORD_DEFAULT);
@@ -76,7 +82,7 @@ try {
     verify_session((int) $auditCount->fetchColumn() === 1,
         'Password reset session revocation is recorded without credentials');
 
-    // Restore a logged-in state to check hard inactivity expiry.
+    // Restore a logged-in state to check absolute fixed-duration expiry.
     bg_secure_start();
     $_SESSION = [
         'user_id' => $id,
@@ -85,10 +91,10 @@ try {
         'last_activity' => time() - bg_idle_timeout_seconds($seed),
     ];
     verify_session(bg_auth_user($db, $seed, true) === null,
-        'A Stay Signed In attempt after expiry must NOT restore authentication');
+        'Expired fixed session cannot be restored by normal page access');
     $auditCount->execute([':uid' => $id, ':event' => 'SESSION_EXPIRED']);
     verify_session((int) $auditCount->fetchColumn() === 1,
-        'Hard idle expiry inserts exactly one SESSION_EXPIRED event');
+        'Hard fixed expiry inserts exactly one SESSION_EXPIRED event');
     verify_session(empty($_SESSION['user_id']),
         'Expired session destroys authenticated identity');
 
