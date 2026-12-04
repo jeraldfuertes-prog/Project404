@@ -160,6 +160,7 @@ bg_page_start('Register', 'register');
                     <label class="form-label" for="first_name">First Name <span class="form-required">*</span></label>
                     <input class="form-control" id="first_name" name="first_name" type="text"
                         autocomplete="given-name" placeholder="Enter your first name" required
+                        pattern="\p{L}+(?: \p{L}+)*" title="Letters and single spaces only; no numbers or special characters."
                         maxlength="<?= (int) ($seed['name_max'] ?? 29) ?>"
                         value="<?= $value('first_name') ?>" aria-describedby="error-first_name">
                     <?= $error('first_name') ?>
@@ -168,11 +169,13 @@ bg_page_start('Register', 'register');
                     <label class="form-label" for="family_name">Last Name <span class="form-required">*</span></label>
                     <input class="form-control" id="family_name" name="family_name" type="text"
                         autocomplete="family-name" placeholder="Enter your last name" required
+                        pattern="\p{L}+(?: \p{L}+)*" title="Letters and single spaces only; no numbers or special characters."
                         maxlength="<?= (int) ($seed['name_max'] ?? 29) ?>"
                         value="<?= $value('family_name') ?>" aria-describedby="error-family_name">
                     <?= $error('family_name') ?>
                 </div>
             </div>
+            <p class="form-hint">First Name and Last Name: letters and single spaces only. Numbers and special characters are not allowed.</p>
 
             <div class="form-field">
                 <label class="form-label" for="home_address">Home Address <span class="form-required">*</span></label>
