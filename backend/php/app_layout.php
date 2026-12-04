@@ -71,15 +71,15 @@ function bg_app_start(string $title, string $active, array $user): void
     <?php
 }
 
-/** Match server authentication's seeded idle timeout for UI metadata. */
+/** Match the fixed session duration enforced by PHP. */
 function bg_app_idle_seconds(): int
 {
     $config = billguard_config();
     $seed = bg_seed($config);
-    return $seed === null ? 0 : bg_idle_timeout_seconds($seed);
+    return $seed === null ? 0 : bg_session_duration_seconds($seed);
 }
 
-/** Share the server's short-session-safe warning threshold with JavaScript. */
+/** Share the final 15-second fixed-session warning with JavaScript. */
 function bg_app_warning_lead_seconds(): int
 {
     $seed = bg_seed(billguard_config());
@@ -106,8 +106,8 @@ function bg_app_end(): void
             <p class="eyebrow">BillGuard // Session Safety</p>
             <h2 id="bg-session-warning-title">SESSION EXPIRING SOON</h2>
             <p id="bg-session-warning-description">
-                You have been inactive. Your account session expires in
-                <strong id="bg-session-remaining">01:00</strong>.
+                Your secure session is ending, even if you are active. It expires in
+                <strong id="bg-session-remaining">00:15</strong>.
             </p>
             <p class="session-warning-card__hint">
                 For your security, you will be signed out automatically unless
