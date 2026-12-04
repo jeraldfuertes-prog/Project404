@@ -17,7 +17,7 @@ try {
     $seed = bg_seed($config);
     if ($seed === null) throw new RuntimeException('Seed configuration missing.');
     $db = billguard_db();
-    // Read-only session check: MUST NOT extend last_activity.
+    // Read-only session check: never extends the fixed-session deadline.
     $user = bg_auth_user($db, $seed, false);
     if ($user === null) {
         http_response_code(401);
