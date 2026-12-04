@@ -15,38 +15,36 @@ function session_rule(bool $pass, string $description): void
 
 $seed = bg_seed(['seed_d1' => 4, 'seed_d2' => 7]);
 if ($seed === null) exit(1);
-session_rule(bg_idle_timeout_seconds($seed) === 900,
-    'Authenticated inactivity timeout is fixed at 15 minutes');
-session_rule(bg_idle_timeout_seconds(['d1' => 0]) === 900,
-    'Session timeout remains 15 minutes with a different seed');
-session_rule(bg_idle_timeout_seconds(['d1' => 8]) === 900,
-    'Session timeout does not vary by seed');
+session_rule(bg_session_duration_seconds($seed) === 30,
+    'Fixed session duration is 30 seconds');
+session_rule(bg_session_duration_seconds(['d1' => 0]) === 30,
+    'Fixed session duration is independent of personal seed');
+session_rule(bg_idle_timeout_seconds($seed) === 30,
+    'Legacy duration helper returns the same fixed window');
 session_rule(bg_session_warning_lead_for_idle_seconds(30) === 15,
-    '30-second total timeout warns after 15 seconds instead of immediately');
-session_rule(bg_session_warning_lead_for_idle_seconds(90) === 60,
-    '90-second total timeout warns after 30 seconds of inactivity');
-session_rule(bg_session_warning_lead_for_idle_seconds(900) === 60,
-    'Fifteen-minute session retains one-minute warning');
+    '30-second fixed session warns for the final 15 seconds');
+session_rule(bg_session_warning_lead_for_idle_seconds(900) === 15,
+    'Longer session examples still cap warning to 15 seconds');
 session_rule(bg_session_warning_lead_for_idle_seconds(10) === 0,
-    'Too-short sessions do not show an immediate warning');
-session_rule(bg_session_warning_lead_seconds($seed) === 60,
-    'Current 15-minute session displays a one-minute warning');
-session_rule(bg_session_remaining_seconds(1000, $seed, 1000) === 900,
-    'New authenticated activity gives 15-minute idle window');
-session_rule(bg_session_remaining_seconds(1000, $seed, 1839) === 61,
-    'Warning must remain hidden when more than 60 seconds remain');
-session_rule(bg_session_remaining_seconds(1000, $seed, 1840) === 60,
-    'One-minute warning starts after 14 minutes of inactivity');
-session_rule(bg_session_remaining_seconds(1000, $seed, 1899) === 1,
-    'Still authenticated until one second before deadline');
-session_rule(bg_session_remaining_seconds(1000, $seed, 1900) === 0,
-    'Server rejects session exactly at 15-minute expiry');
+    'Very short sessions do not show an immediate warning');
+session_rule(bg_session_warning_lead_seconds($seed) === 15,
+    'Current fixed session has a 15-second warning');
+session_rule(bg_session_remaining_seconds(1000, $seed, 1000) === 30,
+    'Fresh verified login has 30 seconds of session life');
+session_rule(bg_session_remaining_seconds(1000, $seed, 1014) === 16,
+    'Warning hidden with more than 15 seconds remaining');
+session_rule(bg_session_remaining_seconds(1000, $seed, 1015) === 15,
+    'Warning begins 15 seconds after login');
+session_rule(bg_session_remaining_seconds(1000, $seed, 1029) === 1,
+    'Session still valid one second before expiry');
+session_rule(bg_session_remaining_seconds(1000, $seed, 1030) === 0,
+    'PHP rejects the session at exactly 30 seconds');
 session_rule(bg_session_remaining_seconds(0, $seed, 1000) === 0,
-    'Missing login activity denies session');
+    'Missing session anchor denies access');
 session_rule(bg_session_remaining_seconds(1001, $seed, 1000) === 0,
-    'Future-dated activity timestamp fails closed');
-session_rule(bg_session_remaining_seconds(1000, $seed, 1910) === 0,
-    'Session cannot be renewed after expiry');
+    'Future-dated session anchor fails closed');
+session_rule(bg_session_remaining_seconds(1000, $seed, 1040) === 0,
+    'Expired session cannot be recovered without login');
 
 $_SESSION = [];
 $token = bg_csrf_token();
