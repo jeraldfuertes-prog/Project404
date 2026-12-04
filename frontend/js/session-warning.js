@@ -1,4 +1,7 @@
-/* BillGuard Phase 4.5 — Renew on genuine user interaction, never on idle timers. */
+/* BillGuard: fixed 30-second demo session; last 15s warning.
+ * Only explicit Stay Signed In extends the server-side deadline.
+ * Navigation, typing, scrolling, mouse movement and passive polling NEVER renew.
+ */
 (() => {
   'use strict';
   const timer = document.getElementById('bg-session-timer');
@@ -8,42 +11,34 @@
   const renewal = document.getElementById('bg-session-renew-form');
   const stay = document.getElementById('bg-stay-signed-in');
   const card = dialog?.querySelector('.session-warning-card');
-  if (!timer || !dialog || !remaining || !renewal || !stay || !card) return;
+  if (!timer || !dialog || !remaining || !error || !renewal || !stay || !card) return;
 
   let checking = false;
   let submitting = false;
   let shown = false;
+  let redirected = false;
   let focusBeforeWarning = null;
   let deadline = 0;
   let hadClock = false;
-  let renewing = false;
-  let lastActivityRenewAttempt = performance.now();
-  const idleSeconds = Number(timer.dataset.idleSeconds);
+  const durationSeconds = Number(timer.dataset.idleSeconds);
   const warningSeconds = Number(timer.dataset.warningSeconds);
-  // On short demo sessions the renewal must happen sooner than the
-  // inactivity-to-warning interval; on normal sessions cap requests at 30s.
-  const renewIntervalMs = Math.min(
-    30000,
-    Math.max(2500, Math.floor(((idleSeconds - warningSeconds) * 1000) / 3))
-  );
   const warningLeadMs = warningSeconds * 1000;
 
   function setDeadline(data) {
     const serverTime = Number(data.server_time);
     const expiry = Number(data.expires_at);
     if (!Number.isFinite(serverTime) || !Number.isFinite(expiry) ||
-        serverTime <= 0 || expiry <= serverTime) {
-      return false;
-    }
-    // The server is authoritative; monotonic performance.now() avoids the
-    // user's computer-clock offset from affecting idle expiry.
+        serverTime <= 0 || expiry <= serverTime) return false;
+    // Monotonic local elapsed time anchored to authoritative PHP response.
+    // Avoid depending on the device's wall-clock or system time zone.
     deadline = performance.now() + (expiry - serverTime) * 1000;
     hadClock = true;
     return true;
   }
 
   function signedOut() {
-    // An expired session must never keep private dashboard content visible.
+    if (redirected) return;
+    redirected = true;
     window.location.replace('login.php?session=expired');
   }
 
@@ -73,42 +68,35 @@
   }
 
   async function statusCheck() {
-    if (checking || submitting) return;
+    if (checking || submitting || redirected) return;
     checking = true;
     try {
       const response = await fetch('session-status.php', {
         method: 'GET', cache: 'no-store', credentials: 'same-origin',
-        headers: { 'Accept': 'application/json' }
+        headers: { Accept: 'application/json' }
       });
-      if (response.status === 401 || response.status === 403) {
-        signedOut();
-        return;
-      }
       if (!response.ok) {
         signedOut();
         return;
       }
       const data = await response.json();
-      if (!data.ok || !setDeadline(data)) {
-        signedOut();
-        return;
-      }
-      tick();
+      if (data.ok !== true || !setDeadline(data)) signedOut();
     } catch {
-      // If session state can't be verified, require a fresh authenticated page.
+      // Fail closed; private dashboard data must not survive an unverified session.
       signedOut();
     } finally {
       checking = false;
+      if (!redirected) tick();
     }
   }
 
   function tick() {
-    if (!hadClock || submitting || checking || renewing) return;
+    if (!hadClock || checking || submitting || redirected) return;
     const ms = deadline - performance.now();
     if (ms <= 0) {
       showWarning();
       remaining.textContent = '00:00';
-      // Status check is read-only and NEVER renews the PHP session.
+      // Recheck server in case another tab already renewed this session.
       void statusCheck();
     } else if (ms <= warningLeadMs) {
       showWarning();
@@ -131,74 +119,41 @@
     }
   }
 
-  async function renewSession(interactive) {
-    if (renewing || submitting || checking) return;
-    // Only a valid server response can extend the countdown. An expired or
-    // password-reset-revoked session always fails on session-renew.php.
-    renewing = true;
-    submitting = interactive;
-    if (interactive) {
-      stay.disabled = true;
-      error.hidden = true;
-      error.textContent = '';
-    }
+  async function renewSession() {
+    if (submitting || checking || redirected) return;
+    submitting = true;
+    stay.disabled = true;
+    error.hidden = true;
+    error.textContent = '';
     try {
       const response = await fetch(renewal.action, {
         method: 'POST', cache: 'no-store', credentials: 'same-origin',
-        headers: { 'Accept': 'application/json' },
+        headers: { Accept: 'application/json' },
         body: new FormData(renewal)
       });
       if (response.status === 401 || response.status === 403) {
         signedOut();
         return;
       }
-      if (!response.ok) throw new Error('Session renewal failed');
+      if (!response.ok) throw new Error('Renewal not confirmed');
       const data = await response.json();
-      if (!data.ok || !setDeadline(data)) throw new Error('Invalid renewal response');
-      lastActivityRenewAttempt = performance.now();
+      if (data.ok !== true || !setDeadline(data)) throw new Error('Invalid renewal response');
       hideWarning();
     } catch {
-      // An intermittent network error must not be treated as successful
-      // renewal. Keep the server's original expiry and show the warning.
-      if (interactive) {
-        error.textContent = 'Session renewal was not confirmed. Please sign in again.';
-        error.hidden = false;
-        signedOut();
-      }
+      // Never assume extension after a network/server failure.
+      error.textContent = 'Session extension was not confirmed. Try again before time runs out.';
+      error.hidden = false;
     } finally {
-      renewing = false;
       submitting = false;
       stay.disabled = false;
+      if (!redirected) tick();
     }
-  }
-
-  // Previously only navigation and form POSTs renewed sessions. Genuine
-  // pointer, keyboard, scroll and touch activity should also count as use.
-  // A genuine interaction triggers renewal at a rate adjusted to the
-  // server's inactivity-to-warning window. No events means NO background
-  // heartbeat: leaving the tab untouched still causes automatic logout.
-  function onUserActivity(event) {
-    if (!event.isTrusted || document.hidden || shown
-        || renewing || submitting || checking) return;
-    const now = performance.now();
-    if (now - lastActivityRenewAttempt < renewIntervalMs) return;
-    if (deadline <= now) {
-      void statusCheck();
-      return;
-    }
-    lastActivityRenewAttempt = now;
-    void renewSession(false);
-  }
-
-  for (const eventName of ['pointermove', 'pointerdown', 'keydown', 'input', 'wheel', 'scroll', 'touchstart']) {
-    document.addEventListener(eventName, onUserActivity, { passive: true });
   }
 
   renewal.addEventListener('submit', event => {
     event.preventDefault();
-    void renewSession(true);
+    void renewSession();
   });
-
   document.addEventListener('keydown', trapFocus);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void statusCheck();
@@ -207,9 +162,9 @@
     if (event.persisted) void statusCheck();
   });
 
-  if (!Number.isFinite(idleSeconds) || idleSeconds < 1 ||
-      !Number.isFinite(warningSeconds) || warningSeconds < 0 ||
-      warningSeconds >= idleSeconds || !setDeadline({
+  if (!Number.isFinite(durationSeconds) || durationSeconds !== 30 ||
+      !Number.isFinite(warningSeconds) || warningSeconds !== 15 ||
+      !setDeadline({
         server_time: timer.dataset.serverTime,
         expires_at: timer.dataset.expiresAt
       })) {
