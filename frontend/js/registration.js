@@ -54,12 +54,15 @@
       return label + ' must contain between 2 and ' + maxName + ' characters.';
     }
     if (containsControl(text)) return label + ' contains unsupported control characters.';
+    if (!/^\\p{L}+(?: \\p{L}+)*$/u.test(text)) {
+      return label + ' must contain letters and single spaces only (no numbers or special characters).';
+    }
     return '';
   };
   function validate(name) {
     const text = value(name);
     if (name === 'first_name') return nameRule(name, 'First Name');
-    if (name === 'family_name') return nameRule(name, 'Family Name');
+    if (name === 'family_name') return nameRule(name, 'Last Name');
     if (name === 'home_address') {
       if (containsControl(text)) return 'Home Address contains unsupported control characters.';
       return Array.from(text).length >= 5 && Array.from(text).length <= 180
@@ -100,7 +103,9 @@
   for (const name of fieldNames) {
     field(name)?.addEventListener('blur', () => setError(name, validate(name)));
     field(name)?.addEventListener('input', () => {
-      if (errorBox(name)?.textContent) setError(name, validate(name));
+      if (name === 'first_name' || name === 'family_name' || errorBox(name)?.textContent) {
+        setError(name, validate(name));
+      }
     });
   }
   const usernameBox = field('username');
