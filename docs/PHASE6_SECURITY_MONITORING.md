@@ -23,8 +23,10 @@ security_flags are already present.
 The four summary metrics and chart cover the last 24 hours regardless of event
 filters. Date/event/username/IP filters apply only to the latest-events table.
 
-**The 60-second passive JSON refresh never extends the 15-minute inactivity
-timeout.** Explicit interactive admin page navigation still counts as activity.
+**The 60-second passive JSON refresh never extends the fixed 30-second session
+deadline.** Admin page navigation and normal activity do not renew the timer;
+only explicit Stay Signed In does. The 30-second demo is shorter than the
+60-second feed interval, so an unrenewed session normally expires first.
 
 ## Four detection rules
 
@@ -101,8 +103,9 @@ not exempt from CAPTCHA, OTP, password rules or idle expiry.
    JSON object with ok=true plus summary, hourly, top_ips, flags, events,
    updated_at. It must not contain raw activity_log.details, user_id,
    passwords, OTP values, cookies or encryption key.
-10. Let an admin session expire by inactivity. Passive refreshes must not
-    keep it alive; subsequent requests must be denied.
+10. Let an admin session expire 30 seconds after login or last explicit renewal,
+    even if actively navigating. Passive refreshes must not keep it alive;
+    subsequent requests must be denied.
 
 ### 4 — Execute the CLI monitor
 
