@@ -54,7 +54,7 @@
       return label + ' must contain between 2 and ' + maxName + ' characters.';
     }
     if (containsControl(text)) return label + ' contains unsupported control characters.';
-    if (!/^\\p{L}+(?: \\p{L}+)*$/u.test(text)) {
+    if (!/^\p{L}+(?: \p{L}+)*$/u.test(text)) {
       return label + ' must contain letters and single spaces only (no numbers or special characters).';
     }
     return '';
